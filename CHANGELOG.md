@@ -6,6 +6,7 @@
 - Fix the three critical cross-spawn advisories (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f) that failed the nightly root audit by taking 7.1.2 within the locked @modelcontextprotocol/sdk range. The root tree now audits clean.
 - Update setup-node to 7.2.0, anchore/scan-action to 7.4.3, anchore/sbom-action to 0.24.4 and sigstore/cosign-installer to 4.1.4 (Cosign v3.1.5) at verified commit pins, superseding #39.
 - Keep the npm build lock at the exact output of the verified npm 12.2.0 bootstrap. Its node-tar advisories stay open because every npm release through 12.2.3 declares tar ^7.5.22 and the fixes ship only in the breaking tar 8 rewrite; the build tool exists only in the Dockerfile build stage and never enters a runtime image.
+- Route the `build/npm` audit through a time-boxed exception gate (`build/audit-gate.mjs` + `build/audit-policy.mjs`). The node-tar high finding is waived only while the breaking tar 8 major remains its sole remedy; any other high/critical finding, an in-range tar fix, or the 2027-03-09 expiry fails the gate. Scope, rationale, compensating controls, and the review trigger are recorded in the policy module.
 
 ## [0.1.5] - 2026-11-15
 
