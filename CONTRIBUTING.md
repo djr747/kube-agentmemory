@@ -128,7 +128,7 @@ not as independently upgraded application packages. Bootstrap verifies those
 ranges against the integrity-checked source archive before replacing its bundle.
 Docker engine update proposals remain visible, but agentmemory, `iii-sdk`,
 `@iii-dev/helpers` and the engine image must stay on the exact upstream-pinned
-version as a set. Agentmemory 0.9.33 pins all three runtime packages to 0.25.1.
+version as a set. Agentmemory 0.9.35 pins all three runtime packages to 0.25.1.
 See the upstream release and compatibility details in
 [runtime configuration](docs/configuration.md).
 

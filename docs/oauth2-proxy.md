@@ -69,7 +69,7 @@ creates separate API and UI HTTPRoutes. The parent HTTPS listener must accept
 **both** hostnames and its certificate must cover both; an API-only hostname on
 the listener will reject the UI route. Keep routing to the two backends separate.
 
-AgentMemory 0.9.33 sends live updates as an authenticated HTTP event stream at
+AgentMemory 0.9.35 sends live updates as an authenticated HTTP event stream at
 `/agentmemory/viewer/events`. That endpoint uses the same UI hostname, TLS
 listener and session cookie as the page. Preserve streaming responses: avoid
 buffering or response timeouts shorter than the event stream’s heartbeat.

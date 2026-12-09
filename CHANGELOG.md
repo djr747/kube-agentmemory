@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.6] - 2026-12-09
+
+- Update AgentMemory to 0.9.35, taking the current upstream release instead of the 0.9.34 proposed in #38. Its dependency set matches 0.9.33, keeping the engine on the upstream-pinned iii 0.25.1; the iii 0.26.1 set from #37 stays blocked on the upstream worker runtime.
+- Fix the three critical cross-spawn advisories (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f) that failed the nightly root audit by taking 7.1.2 within the locked @modelcontextprotocol/sdk range. The root tree now audits clean.
+- Update setup-node to 7.2.0, anchore/scan-action to 7.4.3, anchore/sbom-action to 0.24.4 and sigstore/cosign-installer to 4.1.4 (Cosign v3.1.5) at verified commit pins, superseding #39.
+- Keep the npm build lock at the exact output of the verified npm 12.2.0 bootstrap. Its node-tar advisories stay open because every npm release through 12.2.3 declares tar ^7.5.22 and the fixes ship only in the breaking tar 8 rewrite; the build tool exists only in the Dockerfile build stage and never enters a runtime image.
+
 ## [0.1.5] - 2026-11-15
 
 - Add Helm model values for OpenAI, Anthropic, Gemini, MiniMax, and OpenRouter, with custom endpoint values for OpenAI, Anthropic, and MiniMax. Keep LLM processing off by default.
