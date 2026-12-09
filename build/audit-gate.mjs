@@ -2,13 +2,31 @@
 // runs the scanner, delegates the decision to the pure policy in audit-policy.mjs,
 // keeps every finding visible (stdout + GITHUB_STEP_SUMMARY), and fails closed.
 import { spawnSync } from 'node:child_process';
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, existsSync } from 'node:fs';
+import path from 'node:path';
 import { evaluateAudit, NODE_TAR_EXCEPTION } from './audit-policy.mjs';
 
-const scan = spawnSync('npm', ['audit', '--prefix', 'build/npm', '--json'], {
+// S4036 (OS commands must not rely on PATH resolution): never invoke npm by its
+// bare name. Run the audit through the current Node binary (process.execPath,
+// absolute) and npm's own cli.js, also absolute. npm sets npm_execpath when it
+// starts a script; fall back to the npm-cli.js bundled beside the Node executable.
+function resolveNpmCli() {
+  const candidates = [];
+  if (process.env.npm_execpath) candidates.push(process.env.npm_execpath);
+  const nodeDir = path.dirname(process.execPath);
+  candidates.push(
+    path.resolve(nodeDir, '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+    path.resolve(nodeDir, 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+  );
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) return candidate;
+  }
+  throw new Error('audit-gate could not locate npm-cli.js; run the audit via `npm run audit`');
+}
+
+const scan = spawnSync(process.execPath, [resolveNpmCli(), 'audit', '--prefix', 'build/npm', '--json'], {
   encoding: 'utf8',
   maxBuffer: 64 * 1024 * 1024,
-  shell: process.platform === 'win32',
 });
 if (scan.error) throw new Error(`Failed to run npm audit: ${scan.error.message}`);
 
@@ -16,7 +34,8 @@ let report;
 try {
   report = JSON.parse(scan.stdout);
 } catch (error) {
-  throw new Error(`npm audit returned no parseable JSON: ${error.message}${scan.stderr ? `\n${scan.stderr}` : ''}`);
+  const stderrDetail = scan.stderr ? `\n${scan.stderr}` : '';
+  throw new Error(`npm audit returned no parseable JSON: ${error.message}${stderrDetail}`);
 }
 
 const result = evaluateAudit(report);
@@ -25,11 +44,13 @@ const heading = `build/npm audit: ${total} high/critical finding(s), ${result.ex
 console.log(heading);
 for (const item of result.excepted) {
   const fix = item.fixVersion ? `only fix is ${item.fixVersion} (semver-major)` : 'only fix is a semver-major bump';
-  console.log(`  excepted: ${item.name} (${item.severity}${item.range ? `, ${item.range}` : ''}) — ${fix}; exception expires ${result.expires}`);
+  const range = item.range ? `, ${item.range}` : '';
+  console.log(`  excepted: ${item.name} (${item.severity}${range}) — ${fix}; exception expires ${result.expires}`);
 }
 for (const item of result.unexpected) {
   const fix = item.fixAvailable ? `fix:${JSON.stringify(item.fixAvailable)}` : 'no fix reported';
-  console.error(`  BLOCKING: ${item.name} (${item.severity}${item.range ? `, ${item.range}` : ''}) — ${fix}`);
+  const range = item.range ? `, ${item.range}` : '';
+  console.error(`  BLOCKING: ${item.name} (${item.severity}${range}) — ${fix}`);
 }
 if (process.env.GITHUB_STEP_SUMMARY) {
   appendFileSync(process.env.GITHUB_STEP_SUMMARY, `\n${heading}\n`);
