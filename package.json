@@ -19,7 +19,7 @@
     "yaml": "2.9.1"
   },
   "dependencies": {
-    "@agentmemory/agentmemory": "0.9.33",
+    "@agentmemory/agentmemory": "0.9.35",
     "dotenv": "18.0.10"
   },
   "allowScripts": {
