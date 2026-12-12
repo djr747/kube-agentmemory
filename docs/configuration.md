@@ -1,12 +1,12 @@
 # Runtime configuration
 
-This repository packages upstream agentmemory 0.9.33 with iii 0.25.1. The
+This repository packages upstream agentmemory 0.9.35 with iii 0.25.1. The
 application package and all transitive packages are locked in `package-lock.json`.
 `Dockerfile.engine` copies the unchanged iii 0.25.1 binary into Google's current
 Distroless C/C++ runtime to refresh its OS/OpenSSL libraries. Both app and engine
 images use this project's release version and are built, tested and published together.
 Google Distroless and iii images support amd64/arm64 and require no DHI credentials.
-The upstream [0.9.33 release](https://github.com/rohitg00/agentmemory/releases/tag/v0.9.33)
+The upstream [0.9.35 release](https://github.com/rohitg00/agentmemory/releases/tag/v0.9.35)
 pins both `iii-sdk` and `@iii-dev/helpers` to 0.25.1. Keep the npm packages and
 engine image matched to that pin; evaluate any engine-only change against the
 published upstream package and the packaged-chart integration suite.
@@ -18,7 +18,13 @@ audited tree in `build/npm`; every package archive is integrity-verified before
 extraction. This allows compatible security patches without waiting for a new
 npm bundle. Bootstrap also checks npm's dependency ranges against the verified
 source archive; replacing an individual dependency with a new major version
-requires a compatible npm release. Full `npm audit` covers both dependency locks. Only production
+requires a compatible npm release. Full `npm audit` covers both dependency locks. The
+`build/npm` audit is enforced by `build/audit-gate.mjs`, which carries a single
+time-boxed exception for the unfixable-in-range node-tar high finding: it is waived
+only while the breaking tar 8 rewrite remains its sole remedy, and the gate still fails
+on any other high/critical finding, an in-range tar fix, or the exception's expiry date.
+The scope, rationale, compensating controls, and review trigger are recorded in
+`build/audit-policy.mjs`. Only production
 dependencies are copied into the app's `:nonroot` runtime; neither npm nor
 BusyBox is shipped. The engine also uses Distroless Debian 13. The iii vendor
 image is only an artifact source for its unchanged binary/data directories.
@@ -93,7 +99,7 @@ provider, and [resource sizing](resources.md) for CPU/memory requests and limits
 
 All other upstream settings are accepted through `env`/`extraEnv`/`envFrom`.
 The full reference is the versioned upstream
-[environment example](https://github.com/rohitg00/agentmemory/blob/v0.9.33/.env.example).
+[environment example](https://github.com/rohitg00/agentmemory/blob/v0.9.35/.env.example).
 Set `llm.provider` to select an LLM provider. The default leaves LLM processing
 off. A single configured custom endpoint selects its provider when
 `llm.provider` is empty. Set `llm.provider` explicitly if more than one custom
