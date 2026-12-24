@@ -2,7 +2,7 @@
 
 All tests and verification runners use JavaScript and live in `tests/`.
 Use Kubernetes 1.30+, Node 22.23.3, Docker, Helm 3.19 or newer, kubectl and Kind 0.33.0.
-CI and container builds use the same integrity-verified npm 12.2.0 tool and
+CI and container builds use the same integrity-verified npm 12.2.3 tool and
 audited dependency lock. For matching local npm behavior, run
 `node build/bootstrap-npm.mjs --ci`, then use
 `node .build-tools/npm/bin/npm-cli.js` in place of `npm`. The tool reads manifests
@@ -128,7 +128,7 @@ not as independently upgraded application packages. Bootstrap verifies those
 ranges against the integrity-checked source archive before replacing its bundle.
 Docker engine update proposals remain visible, but agentmemory, `iii-sdk`,
 `@iii-dev/helpers` and the engine image must stay on the exact upstream-pinned
-version as a set. Agentmemory 0.9.35 pins all three runtime packages to 0.25.1.
+version as a set. Agentmemory 0.9.40 pins all three runtime packages to 0.25.1.
 See the upstream release and compatibility details in
 [runtime configuration](docs/configuration.md).
 

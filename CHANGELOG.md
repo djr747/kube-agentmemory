@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.7] - 2026-12-24
+
+- Update AgentMemory to 0.9.40, taking the current upstream release instead of the 0.9.36 proposed in #46. Its dependency set matches 0.9.35, keeping the engine on the upstream-pinned iii 0.25.1; the iii 0.28.0 engine image from #45 stays blocked while upstream pins iii-sdk and @iii-dev/helpers to 0.25.1 as a set.
+- Track the verified npm build tool at 12.2.3. The build manifest now matches npm 12.2.3's declared dependencies (ten patch-range updates), the build lock is the exact output of that npm, and six locked resolutions advance with the new minimums. The node-tar exception is unchanged: npm 12.2.3 still declares tar ^7.5.22, the breaking tar 8 rewrite remains the only fix, and the exception keeps its 2027-03-09 expiry.
+- Update docker/setup-docker-action to 5.8.0 at a verified commit pin, superseding #48.
+
 ## [0.1.6] - 2026-12-09
 
 - Update AgentMemory to 0.9.35, taking the current upstream release instead of the 0.9.34 proposed in #38. Its dependency set matches 0.9.33, keeping the engine on the upstream-pinned iii 0.25.1; the iii 0.26.1 set from #37 stays blocked on the upstream worker runtime.
