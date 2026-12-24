@@ -3,7 +3,7 @@
 // WHY THIS EXISTS (read before changing):
 // `npm audit --prefix build/npm` reports node-tar (<=8.0.1) as high severity.
 // Every published fix for those advisories ships only in the breaking tar 8
-// rewrite. The verified npm bootstrap pins npm 12.2.0, whose manifest declares
+// rewrite. The verified npm bootstrap pins npm 12.2.3, whose manifest declares
 // `tar ^7.5.22`, and build/bootstrap-npm.mjs rejects a build/npm manifest that
 // diverges from the pinned npm's own declared dependencies — so tar 8 cannot be
 // adopted in-range. The finding is therefore unfixable in-range by design, not
@@ -28,8 +28,8 @@ export const NODE_TAR_EXCEPTION = {
   filed: '2026-12-09',
   authorizedBy: 'DrOcX (2026-12-09)',
   expires: '2027-03-09',
-  scope: 'build/npm tree only — the pinned npm 12.2.0 toolchain installed in the Dockerfile "dependencies" build stage. The application root tree is audited separately and contains no tar.',
-  rationale: 'node-tar <=8.0.1 carries a large set of high-severity extraction advisories (the GHSA wave published around the tar 8 rewrite); every fix lands only in the breaking tar 8 release. The verified bootstrap pins npm 12.2.0, which declares tar ^7.5.22, and build/bootstrap-npm.mjs rejects a divergent manifest, so tar 8 cannot be adopted in-range.',
+  scope: 'build/npm tree only — the pinned npm 12.2.3 toolchain installed in the Dockerfile "dependencies" build stage. The application root tree is audited separately and contains no tar.',
+  rationale: 'node-tar <=8.0.1 carries a large set of high-severity extraction advisories (the GHSA wave published around the tar 8 rewrite); every fix lands only in the breaking tar 8 release. The verified bootstrap pins npm 12.2.3, which declares tar ^7.5.22, and build/bootstrap-npm.mjs rejects a divergent manifest, so tar 8 cannot be adopted in-range.',
   controls: [
     'Tarballs are sha512 integrity-pinned in build/npm/package-lock.json (0 of 154 packages lack integrity).',
     'The npm toolchain (and tar) is installed to /opt/npm in the Dockerfile "dependencies" build stage only; the "runtime" stage copies /app/node_modules — the root tree, which has no tar — and never /opt/npm or /build/npm.',
