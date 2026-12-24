@@ -67,7 +67,9 @@ export const NODE_TAR_EXCEPTION = {
 // deadline, not permission to forget: the gate fails closed on expiry, and
 // every waiver auto-voids the moment the registry reports a fix
 // (fixAvailable truthy), which forces the in-range bump instead of a silent
-// pass.
+// pass. Coverage is all-or-nothing: a finding whose via carries any advisory
+// the record does not cover blocks rather than being waived on the strength
+// of one matching advisory (Codex P2 review finding, 2026-12-24).
 // ---------------------------------------------------------------------------
 
 // Age-at-filing -> exemption window. Tiers are evaluated in order; a null
@@ -158,16 +160,26 @@ export function evaluateAudit(report, {
     if (!rec.packages.includes(name)) return false;
     // Auto-void: a reported fix means an in-range remedy exists -> block.
     if (finding.fixAvailable) return false;
-    if (advisoryIdsOf(finding).includes(rec.advisory)) return true;
-    // Transitive (one level): a via package that is itself waived under this
-    // same record in this same report (init-package-json via promzard).
-    return (Array.isArray(finding.via) ? finding.via : []).some(
-      (dep) => typeof dep === 'string'
-        && dep !== name
-        && vulnerabilities[dep]
-        && !vulnerabilities[dep].fixAvailable
-        && advisoryIdsOf(vulnerabilities[dep]).includes(rec.advisory),
-    );
+    const ids = advisoryIdsOf(finding);
+    // Coverage is all-or-nothing: every advisory cause in the finding's via
+    // must be the recorded advisory. A via array carrying the recorded advisory
+    // alongside any other uncovered advisory blocks the waiver instead of
+    // waiving the whole package and silently suppressing the unrelated cause
+    // (Codex P2 review finding, 2026-12-24).
+    if (!ids.every((id) => id === rec.advisory)) return false;
+    if (ids.length > 0) return true; // direct: the finding itself carries the recorded advisory
+    // Transitive (one level): a via package that is itself vulnerable solely
+    // under this same record in this same report (init-package-json via
+    // promzard). The cause's own advisory set is held to the same all-or-nothing
+    // rule, so a cause carrying an extra uncovered advisory cannot launder a
+    // waiver onto its dependents.
+    return (Array.isArray(finding.via) ? finding.via : []).some((dep) => {
+      if (typeof dep !== 'string' || dep === name) return false;
+      const cause = vulnerabilities[dep];
+      if (!cause || cause.fixAvailable) return false;
+      const causeIds = advisoryIdsOf(cause);
+      return causeIds.length > 0 && causeIds.every((id) => id === rec.advisory);
+    });
   };
 
   const excepted = [];

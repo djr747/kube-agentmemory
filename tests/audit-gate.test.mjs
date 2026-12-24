@@ -206,6 +206,55 @@ test('a different advisory under the same package name is not waived', () => {
   assert.deepEqual(result.unexpected.map((item) => item.name), ['promzard']);
 });
 
+test('a finding carrying the recorded advisory plus an uncovered advisory blocks', () => {
+  // Codex P2 (2026-12-24): a via array with two advisory objects must not be
+  // waived on the strength of one matching record; the uncovered cause must
+  // block rather than be silently suppressed alongside the covered one.
+  const multiCause = {
+    ...promzardNoFix,
+    via: [
+      { url: 'https://github.com/advisories/GHSA-fc4x-77cm-c82f' },
+      { url: 'https://github.com/advisories/GHSA-aaaa-bbbb-cccc' },
+    ],
+  };
+  const result = evaluateAudit(report({ promzard: multiCause }), { today: TODAY, noKnownFix: [noFixRecord] });
+  assert.deepEqual(result.excepted, []);
+  assert.deepEqual(result.unexpected.map((item) => item.name), ['promzard']);
+});
+
+test('a transitive dependent carrying an extra uncovered advisory is not waived', () => {
+  const dep = {
+    ...initPackageJsonNoFix,
+    via: ['promzard', { url: 'https://github.com/advisories/GHSA-aaaa-bbbb-cccc' }],
+  };
+  const result = evaluateAudit(report({ 'init-package-json': dep, promzard: promzardNoFix }), {
+    today: TODAY,
+    noKnownFix: [noFixRecord],
+  });
+  // promzard stays waived (its own via is solely the recorded advisory), but
+  // the dependent's via carries an uncovered cause, so it blocks.
+  assert.deepEqual(result.excepted.map((item) => item.name), ['promzard']);
+  assert.deepEqual(result.unexpected.map((item) => item.name), ['init-package-json']);
+});
+
+test('a transitive cause carrying an extra uncovered advisory does not launder a waiver', () => {
+  const causeWithExtra = {
+    ...promzardNoFix,
+    via: [
+      { url: 'https://github.com/advisories/GHSA-fc4x-77cm-c82f' },
+      { url: 'https://github.com/advisories/GHSA-aaaa-bbbb-cccc' },
+    ],
+  };
+  const result = evaluateAudit(report({ 'init-package-json': initPackageJsonNoFix, promzard: causeWithExtra }), {
+    today: TODAY,
+    noKnownFix: [noFixRecord],
+  });
+  // Neither is waived: the cause blocks directly (it carries an uncovered
+  // advisory), and the dependent's transitive cause check fails the same rule.
+  assert.deepEqual(result.excepted, []);
+  assert.deepEqual(result.unexpected.map((item) => item.name).sort(), ['init-package-json', 'promzard']);
+});
+
 test('an in-range fixable finding outside any record is never waived', () => {
   const fixable = {
     name: 'glob',
