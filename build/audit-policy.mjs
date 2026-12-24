@@ -1,4 +1,4 @@
-// Time-boxed audit exception for the build-only npm toolchain.
+// Time-boxed audit exceptions for the build-only npm toolchain.
 //
 // WHY THIS EXISTS (read before changing):
 // `npm audit --prefix build/npm` reports node-tar (<=8.0.1) as high severity.
@@ -40,20 +40,136 @@ export const NODE_TAR_EXCEPTION = {
   reviewTrigger: 'npm ships a release whose declared tar dependency range admits a fixed tar (>=8.0.2), or tar backports fixes into the 7.x line. On that signal: bump the pinned npm toolchain, regenerate the build/npm lock with that npm, remove this exception, and confirm `npm run audit` passes clean.',
 };
 
+// ---------------------------------------------------------------------------
+// Second exception class: no-known-fix findings (added 2026-12-24, authorized
+// by DrOcX).
+//
+// WHY A SECOND CLASS (read before changing):
+// The node-tar record above covers one specific situation: a fix EXISTS but
+// ships only in a semver-major release the verified bootstrap cannot adopt.
+// On 2026-12-24 the build/npm audit began reporting promzard (and its vendor
+// dependent init-package-json) as high severity with NO patched release at
+// all: GHSA-fc4x-77cm-c82f (published 2026-11-12, modified 2026-12-21) covers
+// every promzard version, fixAvailable is false, and the vendor-pinned
+// init-package-json ^9.0.0 — npm 12.2.3's own declared dependency, asserted
+// by build/bootstrap-npm.mjs — requires promzard ^4.0.0 in both existing 9.x
+// releases. Like tar, the finding is unfixable in-range by design; unlike tar,
+// there is no remedy to adopt even out-of-range.
+//
+// POLICY (DrOcX, 2026-12-24): findings with no known fix may be waived, but
+// only under a per-advisory record whose timebox scales with the advisory's
+// age at filing. The longer a no-fix finding has existed, the less likely a
+// fix is coming: older findings get longer windows (less churn from forced
+// re-reviews of a stable state) and fresh ones shorter windows (fixes and
+// advisory re-scopes usually land within weeks of disclosure — promzard itself
+// was re-scoped 39 days after publication, which is exactly why the December
+// 12 gate was green and this finding appeared now). The window is a re-review
+// deadline, not permission to forget: the gate fails closed on expiry, and
+// every waiver auto-voids the moment the registry reports a fix
+// (fixAvailable truthy), which forces the in-range bump instead of a silent
+// pass.
+// ---------------------------------------------------------------------------
+
+// Age-at-filing -> exemption window. Tiers are evaluated in order; a null
+// maxAgeDays means "no upper bound".
+export const NO_KNOWN_FIX_WINDOW_TIERS = [
+  { maxAgeDays: 89, windowDays: 60 },
+  { maxAgeDays: 365, windowDays: 180 },
+  { maxAgeDays: null, windowDays: 365 },
+];
+
+export function noKnownFixWindowDays(published, filed) {
+  const ageDays = Math.floor((Date.parse(filed) - Date.parse(published)) / 86400000);
+  if (!Number.isFinite(ageDays) || ageDays < 0) {
+    throw new Error('noKnownFixWindowDays: advisory age must be a non-negative number of days');
+  }
+  for (const tier of NO_KNOWN_FIX_WINDOW_TIERS) {
+    if (tier.maxAgeDays === null || ageDays <= tier.maxAgeDays) return tier.windowDays;
+  }
+  throw new Error('noKnownFixWindowDays: unreachable tier');
+}
+
+// Per-advisory records. Each is the authoritative, self-documenting security
+// record: advisory, affected packages, dates, authorization, window, expiry,
+// scope, rationale, compensating controls, and review trigger. Do not move the
+// enforcement decision anywhere else.
+export const NO_KNOWN_FIX_EXCEPTIONS = [
+  {
+    advisory: 'GHSA-fc4x-77cm-c82f',
+    packages: ['promzard', 'init-package-json'],
+    published: '2026-11-12',
+    modified: '2026-12-21',
+    filed: '2026-12-24',
+    authorizedBy: 'DrOcX (2026-12-24)',
+    windowDays: noKnownFixWindowDays('2026-11-12', '2026-12-24'), // advisory age 42d -> 60-day window
+    expires: '2027-02-22', // filed + 60 days
+    scope: 'build/npm tree only — the pinned npm 12.2.3 toolchain installed in the Dockerfile "dependencies" build stage. The application root tree is audited separately and contains neither package.',
+    rationale: 'promzard <=4.0.0 (every published version) allows JavaScript code injection via context property names (CWE-94, CVSS 8.1). GHSA-fc4x-77cm-c82f reports no patched release, and the vendor-pinned init-package-json ^9.0.0 — npm 12.2.3\'s own declared dependency, manifest-match-asserted by build/bootstrap-npm.mjs — requires promzard ^4.0.0 in both existing 9.x releases. No in-range version fixes the finding.',
+    controls: [
+      'Tarballs are sha512 integrity-pinned in build/npm/package-lock.json (0 of 154 packages lack integrity).',
+      'The npm toolchain (and promzard/init-package-json) is installed to /opt/npm in the Dockerfile "dependencies" build stage only; the "runtime" stage copies /app/node_modules — the root tree, which contains neither package — and never /opt/npm or /build/npm.',
+      'The engine image (Dockerfile.engine) is distroless cc carrying only the iii binary: no npm, no node.',
+      'The application root tree audits clean (0 vulnerabilities) and declares neither package.',
+      'The waiver auto-voids the moment the audit registry reports a fix (fixAvailable truthy): the gate then blocks and forces the in-range bump.',
+      'The image vulnerability gate (tests/security-gate.mjs + tests/helpers/scan-policy.mjs) is unchanged and independent of these exceptions.',
+    ],
+    reviewTrigger: 'A fixed promzard release, an npm release whose manifest drops or re-ranges init-package-json, or expiry on 2027-02-22 — whichever comes first. On that signal: remediate in-range (bump the pinned npm toolchain if needed and regenerate the build/npm lock with it), or file a fresh reviewed exception with a new timebox.',
+  },
+];
+
 // Pure evaluation of an `npm audit --json` report. Accepts both the top-level
 // `vulnerabilities` shape and the older `auditReport.vulnerabilities` nesting so
 // the gate behaves identically across npm versions. Throws (fail closed) on a
 // report shape it does not understand rather than guessing.
-export function evaluateAudit(report, { today, exception = NODE_TAR_EXCEPTION } = {}) {
+//
+// Two time-boxed exception classes, both fail-closed:
+// 1. node-tar: waived only while the breaking tar 8 rewrite is its sole remedy.
+// 2. no-known-fix: a per-advisory record waives a high/critical finding only
+//    while the registry reports no fix for it (fixAvailable falsy) and the
+//    record's timebox has not expired. The moment a fix is reported the waiver
+//    auto-voids and the finding blocks, forcing the in-range bump.
+export function evaluateAudit(report, {
+  today,
+  exception = NODE_TAR_EXCEPTION,
+  noKnownFix = NO_KNOWN_FIX_EXCEPTIONS,
+} = {}) {
   const vulnerabilities = report?.vulnerabilities ?? report?.auditReport?.vulnerabilities;
   if (!vulnerabilities || typeof vulnerabilities !== 'object' || Array.isArray(vulnerabilities)) {
     throw new Error('npm audit did not produce a valid vulnerability report');
   }
   const now = today ?? new Date().toISOString().slice(0, 10);
+  // Once a record is expired it is void: nothing under it is "covered", its
+  // findings block again, and the CLI reports the expiry so the operator
+  // re-reviews. (Same fail-closed semantics as the tar record.)
   const expired = now > exception.expires;
-  // Once expired the exception is void: nothing is "covered", every high+
-  // finding blocks, and the CLI reports the expiry so the operator re-reviews.
-  const active = !expired;
+  const tarActive = !expired;
+  const activeNoFix = noKnownFix.filter((rec) => now <= rec.expires);
+  const expiredNoFix = noKnownFix.filter((rec) => now > rec.expires);
+
+  const advisoryIdsOf = (finding) => (Array.isArray(finding.via) ? finding.via : [])
+    .map((entry) => {
+      if (!entry || typeof entry !== 'object' || typeof entry.url !== 'string') return null;
+      const match = entry.url.match(/advisories\/(GHSA-[A-Za-z0-9-]+)/);
+      return match ? match[1] : null;
+    })
+    .filter(Boolean);
+
+  const waivedUnder = (name, finding, rec) => {
+    if (!rec.packages.includes(name)) return false;
+    // Auto-void: a reported fix means an in-range remedy exists -> block.
+    if (finding.fixAvailable) return false;
+    if (advisoryIdsOf(finding).includes(rec.advisory)) return true;
+    // Transitive (one level): a via package that is itself waived under this
+    // same record in this same report (init-package-json via promzard).
+    return (Array.isArray(finding.via) ? finding.via : []).some(
+      (dep) => typeof dep === 'string'
+        && dep !== name
+        && vulnerabilities[dep]
+        && !vulnerabilities[dep].fixAvailable
+        && advisoryIdsOf(vulnerabilities[dep]).includes(rec.advisory),
+    );
+  };
+
   const excepted = [];
   const unexpected = [];
   for (const [name, finding] of Object.entries(vulnerabilities)) {
@@ -63,15 +179,34 @@ export function evaluateAudit(report, { today, exception = NODE_TAR_EXCEPTION } 
     }
     if (!GATE_SEVERITIES.has(finding.severity)) continue; // below the high+ gate
     const fix = finding.fixAvailable;
-    // The exception applies only while the finding's sole remedy is a semver-
+    // The tar exception applies only while the finding's sole remedy is a semver-
     // major bump (the breaking tar 8). An in-range fix, or no fix at all, means
     // the reviewed rationale no longer holds -> block and re-review.
     const majorOnlyFix = Boolean(fix && typeof fix === 'object' && fix.isSemVerMajor === true);
-    if (active && name === exception.package && majorOnlyFix) {
-      excepted.push({ name, severity: finding.severity, range: finding.range ?? null, fixVersion: fix.version ?? null });
-    } else {
-      unexpected.push({ name, severity: finding.severity, range: finding.range ?? null, fixAvailable: fix ?? null });
+    if (tarActive && name === exception.package && majorOnlyFix) {
+      excepted.push({ name, severity: finding.severity, range: finding.range ?? null, fixVersion: fix.version ?? null, class: 'node-tar' });
+      continue;
     }
+    const waiver = activeNoFix.find((rec) => waivedUnder(name, finding, rec));
+    if (waiver) {
+      const viaPackage = (Array.isArray(finding.via) ? finding.via : []).find(
+        (dep) => typeof dep === 'string' && dep !== name && vulnerabilities[dep]
+          && !vulnerabilities[dep].fixAvailable
+          && advisoryIdsOf(vulnerabilities[dep]).includes(waiver.advisory),
+      ) ?? null;
+      excepted.push({
+        name,
+        severity: finding.severity,
+        range: finding.range ?? null,
+        class: 'no-known-fix',
+        advisory: waiver.advisory,
+        windowDays: waiver.windowDays,
+        expires: waiver.expires,
+        viaPackage,
+      });
+      continue;
+    }
+    unexpected.push({ name, severity: finding.severity, range: finding.range ?? null, fixAvailable: fix ?? null });
   }
-  return { expired, now, expires: exception.expires, excepted, unexpected };
+  return { expired, now, expires: exception.expires, excepted, unexpected, expiredNoFix };
 }

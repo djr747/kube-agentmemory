@@ -19,11 +19,14 @@ extraction. This allows compatible security patches without waiting for a new
 npm bundle. Bootstrap also checks npm's dependency ranges against the verified
 source archive; replacing an individual dependency with a new major version
 requires a compatible npm release. Full `npm audit` covers both dependency locks. The
-`build/npm` audit is enforced by `build/audit-gate.mjs`, which carries a single
-time-boxed exception for the unfixable-in-range node-tar high finding: it is waived
-only while the breaking tar 8 rewrite remains its sole remedy, and the gate still fails
-on any other high/critical finding, an in-range tar fix, or the exception's expiry date.
-The scope, rationale, compensating controls, and review trigger are recorded in
+`build/npm` audit is enforced by `build/audit-gate.mjs`, which carries two
+time-boxed exception classes. The node-tar exception is waived only while the
+breaking tar 8 rewrite remains its sole remedy. A second class covers findings
+with no known fix: a per-advisory record whose window scales with the advisory's
+age at filing (60, 180, or 365 days), auto-voided the moment the registry reports
+a fix and failing closed on expiry. The gate still fails on any other
+high/critical finding, an in-range fix, or an expired record. The scope,
+rationale, compensating controls, and review trigger of every record are in
 `build/audit-policy.mjs`. Only production
 dependencies are copied into the app's `:nonroot` runtime; neither npm nor
 BusyBox is shipped. The engine also uses Distroless Debian 13. The iii vendor

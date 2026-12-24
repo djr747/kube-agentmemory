@@ -39,13 +39,20 @@ try {
 }
 
 const result = evaluateAudit(report);
+const tarExcepted = result.excepted.filter((item) => item.class === 'node-tar');
+const noFixExcepted = result.excepted.filter((item) => item.class === 'no-known-fix');
 const total = result.excepted.length + result.unexpected.length;
-const heading = `build/npm audit: ${total} high/critical finding(s), ${result.excepted.length} covered by the time-boxed node-tar exception, ${result.unexpected.length} blocking`;
+const heading = `build/npm audit: ${total} high/critical finding(s), ${tarExcepted.length} covered by the time-boxed node-tar exception, ${noFixExcepted.length} covered by no-known-fix exceptions, ${result.unexpected.length} blocking`;
 console.log(heading);
-for (const item of result.excepted) {
+for (const item of tarExcepted) {
   const fix = item.fixVersion ? `only fix is ${item.fixVersion} (semver-major)` : 'only fix is a semver-major bump';
   const range = item.range ? `, ${item.range}` : '';
   console.log(`  excepted: ${item.name} (${item.severity}${range}) — ${fix}; exception expires ${result.expires}`);
+}
+for (const item of noFixExcepted) {
+  const range = item.range ? `, ${item.range}` : '';
+  const via = item.viaPackage ? `, blocked by ${item.viaPackage}` : '';
+  console.log(`  excepted (no-known-fix): ${item.name} (${item.severity}${range}${via}) — ${item.advisory}, no patched release; ${item.windowDays}-day window; expires ${item.expires}`);
 }
 for (const item of result.unexpected) {
   const fix = item.fixAvailable ? `fix:${JSON.stringify(item.fixAvailable)}` : 'no fix reported';
@@ -61,8 +68,15 @@ if (result.expired) {
   console.error(`Re-review required: ${NODE_TAR_EXCEPTION.reviewTrigger}`);
   console.error('If the finding is still unfixable in-range, file a new reviewed exception with a fresh expiry; otherwise remediate.');
   process.exitCode = 1;
+} else if (result.expiredNoFix.length) {
+  for (const rec of result.expiredNoFix) {
+    console.error(`ERROR: no-known-fix exception for ${rec.advisory} (${rec.packages.join(', ')}) EXPIRED on ${rec.expires} (filed ${rec.filed}, authorized by ${rec.authorizedBy}).`);
+    console.error(`Re-review required: ${rec.reviewTrigger}`);
+  }
+  console.error('Remediate the finding in-range, or file a fresh reviewed exception with a new timebox. The gate fails closed until then.');
+  process.exitCode = 1;
 } else if (result.unexpected.length) {
-  console.error('ERROR: high/critical findings outside the reviewed node-tar exception are not waived. Remediate them or file a new reviewed exception.');
+  console.error('ERROR: high/critical findings outside the reviewed exceptions are not waived. Remediate them or file a new reviewed exception.');
   process.exitCode = 1;
 } else if (!result.excepted.length) {
   console.log('build/npm audit: no high/critical findings; the node-tar exception is not currently exercised (the tar fix may have shipped — review and remove it).');

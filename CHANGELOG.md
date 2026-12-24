@@ -5,6 +5,7 @@
 - Update AgentMemory to 0.9.40, taking the current upstream release instead of the 0.9.36 proposed in #46. Its dependency set matches 0.9.35, keeping the engine on the upstream-pinned iii 0.25.1; the iii 0.28.0 engine image from #45 stays blocked while upstream pins iii-sdk and @iii-dev/helpers to 0.25.1 as a set.
 - Track the verified npm build tool at 12.2.3. The build manifest now matches npm 12.2.3's declared dependencies (ten patch-range updates), the build lock is the exact output of that npm, and six locked resolutions advance with the new minimums. The node-tar exception is unchanged: npm 12.2.3 still declares tar ^7.5.22, the breaking tar 8 rewrite remains the only fix, and the exception keeps its 2027-03-09 expiry.
 - Update docker/setup-docker-action to 5.8.0 at a verified commit pin, superseding #48.
+- Add a second time-boxed audit-exception class for build/npm findings with no known fix: per-advisory records whose window scales with the advisory's age at filing (60, 180, or 365 days), auto-voided the moment the registry reports a fix, and failing closed on expiry. File the first record under it — promzard and its dependent init-package-json (GHSA-fc4x-77cm-c82f): every promzard version is affected with no patched release, and the vendor-pinned init-package-json ^9.0.0 requires promzard ^4.0.0, so the finding is unfixable in-range. 60-day window to 2027-02-22, authorized by DrOcX 2026-12-24. The node-tar exception is unchanged.
 
 ## [0.1.6] - 2026-12-09
 
