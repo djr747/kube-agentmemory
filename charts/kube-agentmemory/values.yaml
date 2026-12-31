@@ -68,6 +68,8 @@ features:
   graphExtraction: null
   slots: null
   reflection: null
+graph:
+  retrievalBudgetMs: null # Upstream default 500; valid range 100–10000 ms.
 viewer:
   allowedOrigins: null
 summarization:

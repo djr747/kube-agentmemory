@@ -135,6 +135,7 @@ Set `llm.openai.reasoningEffort` and `llm.openai.timeoutMs` for
 | `features.graphExtraction` | `GRAPH_EXTRACTION_ENABLED` |
 | `features.slots` | `AGENTMEMORY_SLOTS` |
 | `features.reflection` | `AGENTMEMORY_REFLECT` |
+| `graph.retrievalBudgetMs` | `AGENTMEMORY_GRAPH_BUDGET_MS` |
 | `viewer.allowedOrigins` | `VIEWER_ALLOWED_ORIGINS` (list of HTTP or HTTPS origins) |
 | `summarization.chunkSize` | `SUMMARIZE_CHUNK_SIZE` |
 | `summarization.chunkConcurrency` | `SUMMARIZE_CHUNK_CONCURRENCY` |
@@ -143,6 +144,12 @@ Explicit chart values take precedence over matching entries in `env`. Unset
 values inherit the existing configuration. All five feature switches default
 off. Reflection requires slots. Use an empty origin list to clear a legacy
 allowlist and use the upstream loopback defaults.
+
+Graph retrieval defaults to 500 ms in AgentMemory. Set
+`graph.retrievalBudgetMs` to an integer from 100 to 10000 to allow more time for
+graph enrichment before search falls back to keyword and vector results. A
+larger budget may increase search latency. This setting is independent of
+`features.graphExtraction`.
 
 Choose embeddings independently with `embeddings.provider`. The chart defaults
 to `local`. Set it to `""` to disable embeddings. The chart also accepts

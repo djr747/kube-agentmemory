@@ -289,6 +289,13 @@
         "reflection": { "$ref": "#/definitions/optionalBoolean" }
       }
     },
+    "graph": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "retrievalBudgetMs": { "type": ["integer", "null"], "minimum": 100, "maximum": 10000 }
+      }
+    },
     "viewer": {
       "type": "object",
       "additionalProperties": false,
