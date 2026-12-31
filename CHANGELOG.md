@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.8] - 2026-12-30
+
+- Expose `graph.retrievalBudgetMs` in Helm to configure the time allowed for graph enrichment during search. Validate the upstream range of 100 to 10000 ms and preserve the upstream default when unset.
+
 ## [0.1.7] - 2026-12-24
 
 - Update AgentMemory to 0.9.40, taking the current upstream release instead of the 0.9.36 proposed in #46. Its dependency set matches 0.9.35, keeping the engine on the upstream-pinned iii 0.25.1; the iii 0.28.0 engine image from #45 stays blocked while upstream pins iii-sdk and @iii-dev/helpers to 0.25.1 as a set.
