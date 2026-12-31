@@ -2,6 +2,7 @@
 
 ## [0.1.8] - 2026-12-30
 
+- Pin `ws` to 8.23.4 to fix GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr, GHSA-8862-65x6-997w and GHSA-25qv-j4h4-x525, which block the application security audit.
 - Expose `graph.retrievalBudgetMs` in Helm to configure the time allowed for graph enrichment during search. Validate the upstream range of 100 to 10000 ms and preserve the upstream default when unset.
 
 ## [0.1.7] - 2026-12-24
