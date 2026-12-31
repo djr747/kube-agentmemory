@@ -46,6 +46,9 @@ volume defaults to 4 GiB and can be overridden with `engine.workVolumeSizeLimit`
 Custom resource overlays should leave room for container logs and temporary
 files. See [resource sizing](resources.md).
 
+For 0.1.8, set `graph.retrievalBudgetMs` to increase the time allowed for graph
+enrichment during search. The upstream default remains 500 ms when unset.
+
 For 0.1.5, select an LLM through the [provider values](configuration.md).
 For an OpenAI-compatible deployment, set `llm.openai.endpoint` and
 `llm.openai.model`. The legacy graph may need a separate index
@@ -90,9 +93,9 @@ For both image repositories, the next release aliases are:
 
 | Tag | Purpose |
 | --- | --- |
-| `0.1.7` | Project release; the chart's default |
+| `0.1.8` | Project release; the chart's default |
 | `0.1` / `0` | Moving minor/major aliases |
-| `0.1.7-agentmemory0.9.40-iii0.25.1` | Project plus exact upstream agentmemory/iii versions |
+| `0.1.8-agentmemory0.9.40-iii0.25.1` | Project plus exact upstream agentmemory/iii versions |
 | `latest` | Most recently published successful main release |
 | `sha-COMMIT-amd64` / `sha-COMMIT-arm64` | Exact architecture candidates |
 

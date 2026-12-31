@@ -135,6 +135,17 @@ test('typed request, feature, viewer and summary settings preserve the effective
   assert.match(render([...auth, '--set', 'llm.openai.timeoutMs=-1'], false), /llm.openai.timeoutMs/);
   assert.match(render([...auth, '--set-json', 'viewer.allowedOrigins=["*"]'], false), /viewer.allowedOrigins/);
 });
+test('graph retrieval budget is optional, bounded and overrides the environment', () => {
+  assert.equal(appConfig().env.AGENTMEMORY_GRAPH_BUDGET_MS, undefined);
+  assert.equal(appConfig(['--set-string', 'env.AGENTMEMORY_GRAPH_BUDGET_MS=1500']).env.AGENTMEMORY_GRAPH_BUDGET_MS, '1500');
+  for (const budget of [100, 2000, 10000]) {
+    assert.equal(appConfig(['--set-string', 'env.AGENTMEMORY_GRAPH_BUDGET_MS=1500',
+      '--set', `graph.retrievalBudgetMs=${budget}`]).env.AGENTMEMORY_GRAPH_BUDGET_MS, String(budget));
+  }
+  for (const budget of [99, 10001, 'invalid']) {
+    assert.match(render([...auth, '--set', `graph.retrievalBudgetMs=${budget}`], false), /graph.retrievalBudgetMs/);
+  }
+});
 test('embedding providers and their overrides are independent of LLM provider selection', () => {
   assert.equal(appConfig().env.EMBEDDING_PROVIDER, 'local');
   assert.equal(appConfig(['--set', 'env.EMBEDDING_PROVIDER=gemini']).env.EMBEDDING_PROVIDER, 'gemini');

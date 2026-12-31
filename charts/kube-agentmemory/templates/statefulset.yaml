@@ -33,6 +33,10 @@
 {{- $_ := set $appEnv $key (toString $value) -}}
 {{- end -}}
 {{- end -}}
+{{- $graph := .Values.graph | default dict -}}
+{{- if ne $graph.retrievalBudgetMs nil -}}
+{{- $_ := set $appEnv "AGENTMEMORY_GRAPH_BUDGET_MS" (toString $graph.retrievalBudgetMs) -}}
+{{- end -}}
 {{- $viewer := .Values.viewer | default dict -}}
 {{- if kindIs "slice" $viewer.allowedOrigins -}}
 {{- $_ := set $appEnv "VIEWER_ALLOWED_ORIGINS" (join "," $viewer.allowedOrigins) -}}
